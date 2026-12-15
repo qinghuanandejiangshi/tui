@@ -157,8 +157,14 @@ interface PrimitiveContext<Props> {
  */
 interface Controllable<T> {
   get: () => T
-  /** True when it changed. */
+  /**
+   * True when the value was accepted, even when it equals the value held or a controlled owner
+   * hasn't applied it yet; false for a veto. A custom setter can also return false for a value it
+   * already holds. Read `get()` for the value applied, and `canceled()` to detect a veto.
+   */
   set: (value: T, reason: string, key: Key | null) => boolean
+  /** Whether the owner of a controlled value vetoed the last `set`. */
+  canceled?: () => boolean
 }
 
 /** @internal The text a secret value reads as to agents. */
@@ -193,6 +199,7 @@ function controllable<Props, T extends AgentValue>(
   privacy?: "secret" | "hidden" | (() => "secret" | "hidden" | undefined),
 ): Controllable<T> {
   let stored = initial
+  let vetoed = false
   function get() {
     const given = read(context.props())
     return given === undefined ? stored : given
@@ -201,6 +208,7 @@ function controllable<Props, T extends AgentValue>(
     const props = context.props()
     const details = createChangeDetails(reason, key)
     notify(props, value, details)
+    vetoed = details.canceled
     if (details.canceled) {
       return false
     }
@@ -228,7 +236,7 @@ function controllable<Props, T extends AgentValue>(
     context.redraw()
     return true
   }
-  return { get, set }
+  return { get, set, canceled: () => vetoed }
 }
 
 /**
@@ -519,11 +527,16 @@ function definePrimitive<State, Api, Props extends RootProps, Parts>(definition:
 
   function Root(frame: Frame, props: Props, body: (root: Part<State, Api, Props>) => void) {
     const base = props.id ?? definition.name
-    let id = base
-    for (let count = 2; frame.seen.has(id); count++) {
+    // The ids below are all taken in this frame, so each base remembers the suffix to try next
+    // instead of probing up from 2 for every component drawn without an id.
+    let count = frame.suffixes.get(base) ?? 1
+    let id = count === 1 ? base : `${base}#${count}`
+    while (frame.seen.has(id)) {
+      count++
       id = `${base}#${count}`
     }
     frame.seen.add(id)
+    frame.suffixes.set(base, count + 1)
     const key = `${frame.serial}/${id}`
     let instance = instances.get(key)
     // Not drawn in the last frame: it starts over.

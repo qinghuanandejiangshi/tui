@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "check:behaviors": "node scripts/check-behaviors.mjs",
     "check:skill": "node scripts/check-skill.mjs",
     "typecheck": "tsc -p packages/tui && node scripts/check-skill.mjs",
     "test": "node --test packages/tui/test/*.test.ts",
@@ -30,11 +31,11 @@
     "docs:test": "pnpm --filter @tui/docs test && pnpm --filter @tui/docs test:routes"
   },
   "devDependencies": {
-    "@scriptc/types": "0.5.1",
+    "@scriptc/types": "0.5.2",
     "@types/node": "24.10.1",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
-    "scriptc": "0.5.1",
+    "scriptc": "0.5.2",
     "typescript": "7.0.2"
   }
 }

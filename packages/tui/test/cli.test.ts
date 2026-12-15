@@ -18,11 +18,15 @@ import { createTestApp } from "../src/app/app.ts"
 import { listExamples } from "../src/cli/examples.ts"
 import { examplesDirectory } from "../src/cli/files.ts"
 import { createLauncher, runLauncher } from "../src/cli/launcher.ts"
+import { restoreBytes } from "../src/cli/run-native.ts"
 
 const here = dirname(fileURLToPath(import.meta.url))
 const packageRoot = resolve(here, "..")
 const repositoryRoot = resolve(packageRoot, "..", "..")
 const bin = join(packageRoot, "bin", "tui.js")
+const packageVersion = (
+  JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")) as { version: string }
+).version
 const root = mkdtempSync(join(tmpdir(), "tui-cli-"))
 
 after(() => rmSync(root, { recursive: true, force: true }))
@@ -105,10 +109,17 @@ test("init writes app.ts and package.json", () => {
   }
   assert.equal(manifest.type, "module")
   assert.match(manifest.scripts?.dev ?? "", /node app\.ts/)
-  assert.match(manifest.scripts?.build ?? "", /scriptc build/)
-  assert.ok(manifest.dependencies?.tui)
-  assert.ok(manifest.devDependencies?.scriptc)
+  assert.match(manifest.scripts?.build ?? "", /tui build/)
+  assert.match(manifest.scripts?.check ?? "", /tui check/)
+  assert.match(manifest.scripts?.start ?? "", /tui run/)
+  assert.equal(manifest.dependencies?.tui, `^${packageVersion}`)
+  assert.equal(manifest.devDependencies?.scriptc, "0.5.2")
   assert.match(result.stdout, /npm install/)
+})
+
+test("the parent's restore gives a stopped app's cursor shape back", () => {
+  assert.equal(restoreBytes(true), restoreBytes(false) + "\x1b[0 q", "the shape reset ends it")
+  assert.equal(restoreBytes(false).includes(" q"), false, "a child that restored itself needs none")
 })
 
 test("init refuses to overwrite an existing file", () => {
@@ -125,9 +136,26 @@ test("init refuses to overwrite an existing file", () => {
 test("--help lists the commands", () => {
   const result = cli(["--help"])
   assert.equal(result.status, 0)
-  assert.match(result.stdout, /library/)
-  assert.match(result.stdout, /init/)
-  assert.match(result.stdout, /<example>/)
+  for (const name of ["init", "build", "run", "check", "doctor", "examples", "<example>"]) {
+    assert.match(result.stdout, new RegExp(name.replace(/[<>]/g, "\\$&")))
+  }
+  assert.match(result.stdout, /--version/)
+})
+
+test("a command has its own help", () => {
+  const build = cli(["build", "--help"])
+  assert.equal(build.status, 0)
+  assert.match(build.stdout, /--no-strip/)
+  assert.doesNotMatch(build.stdout, /Choose an example/)
+  const init = cli(["init", "--help"])
+  assert.equal(init.status, 0)
+  assert.match(init.stdout, /--example/)
+})
+
+test("--version prints the package version", () => {
+  const result = cli(["--version"])
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /^tui \d+\.\d+\.\d+\n$/)
 })
 
 test("init --example copies an example", () => {
@@ -159,7 +187,7 @@ test("tui <example> runs one directly", () => {
 test("an unknown example name fails", () => {
   const result = cli(["nope"])
   assert.notEqual(result.status, 0)
-  assert.match(result.stderr, /no example named "nope"/)
+  assert.match(result.stderr, /unknown command or example "nope"/)
 })
 
 test("npx tui without a terminal prints the examples", () => {

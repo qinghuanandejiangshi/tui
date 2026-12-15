@@ -95,6 +95,8 @@ export {
   align,
   type Align,
   center,
+  type Cursor,
+  type CursorShape,
   type FocusDetails,
   type Frame,
   type PointerCaptureOptions,
@@ -186,7 +188,20 @@ export {
 export { createInputHistory, type InputHistoryOptions } from "./behaviors/input-history.ts"
 
 // list
-export { createList, type ListBehaviorOptions } from "./behaviors/list.ts"
+export {
+  createList,
+  createListViewState,
+  listCurrent,
+  listHighlight,
+  listKeys,
+  listResolved,
+  listSettle,
+  listWheel,
+  type ListBehaviorOptions,
+  type ListKeyHooks,
+  type ListSource,
+  type ListViewState,
+} from "./behaviors/list.ts"
 
 // list-navigation
 export {
@@ -239,6 +254,7 @@ export {
 // selection
 export {
   createSelection,
+  type Selection,
   type SelectionMode,
   type SelectionOptions,
 } from "./behaviors/selection.ts"
@@ -257,7 +273,13 @@ export {
 } from "./behaviors/text-editing.ts"
 
 // typeahead
-export { createTypeahead, type TypeaheadOptions } from "./behaviors/typeahead.ts"
+export {
+  createTypeahead,
+  createTypeaheadState,
+  type Typeahead,
+  type TypeaheadOptions,
+  type TypeaheadState,
+} from "./behaviors/typeahead.ts"
 
 // tree-collection
 export {

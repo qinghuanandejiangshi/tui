@@ -37,13 +37,39 @@ test("a blocks canvas packs two pixels into each cell, and leaves empty cells as
       canvas.set(9, 0, RED)
       canvas.set(-1, 0, RED)
       drawCanvas(frame, { x: 0, y: 0, columns: 5, rows: 2 }, canvas)
-      styles = [frame.styles.colors(RED, -1), frame.styles.colors(RED, BLUE)]
+      styles = [
+        frame.styles.colors(RED, -1),
+        frame.styles.colors(RED, BLUE),
+        frame.styles.colors(RED, RED),
+      ]
       assert.equal(frame.cells.styles[0], styles[0])
+      // Both pixels the same color: a full block in it, with it as the background too, so the
+      // background covers the seams some terminals leave between rows and the block stays
+      // visible without colors.
+      assert.equal(frame.cells.chars[2], 0x2588)
+      assert.equal(frame.cells.styles[2], styles[2])
       assert.equal(frame.cells.styles[3], styles[1])
     },
   })
   assert.deepEqual(app.screen(), ["▀▄█▀.", "....."])
   assert.notEqual(styles[0], styles[1])
+  assert.notEqual(styles[2], styles[1])
+})
+
+test("a solid canvas cell stays visible when colors are off", () => {
+  const canvas = createCanvas()
+  const app = createTestApp({
+    columns: 2,
+    rows: 1,
+    colors: "none",
+    view: (frame) => {
+      canvas.resize(1, 2)
+      canvas.set(0, 0, RED)
+      canvas.set(0, 1, RED)
+      drawCanvas(frame, { x: 0, y: 0, columns: 2, rows: 1 }, canvas)
+    },
+  })
+  assert.deepEqual(app.screen(), ["█"])
 })
 
 test("a braille canvas packs 2 by 4 dots into each cell", () => {

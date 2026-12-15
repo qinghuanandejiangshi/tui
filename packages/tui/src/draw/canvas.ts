@@ -196,7 +196,10 @@ function drawCanvas(frame: Frame, rect: Rect, canvas: Canvas) {
           continue
         }
         if (top === bottom) {
-          setCell(frame.cells, x, y, FULL, styles.colors(top, EMPTY))
+          // A full block in the color, with the color as its background too: the background
+          // covers the seams some terminals leave between rows, macOS's Terminal.app above all,
+          // and the block keeps the cell visible in plain output and with NO_COLOR.
+          setCell(frame.cells, x, y, FULL, styles.colors(top, top))
         } else if (bottom === EMPTY) {
           setCell(frame.cells, x, y, UPPER, styles.colors(top, EMPTY))
         } else if (top === EMPTY) {

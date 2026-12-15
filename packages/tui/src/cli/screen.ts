@@ -67,13 +67,38 @@ function createScreen(columns: number, rows: number) {
   let savedY = 0
   // Whether anything has shown on the screen yet: a character other than a space, or a color.
   let painted = false
-  // The style ids of the frame last drawn into, by attributes and then both colors.
+  // The style ids of the frame last drawn into, by attributes and then both colors, and the
+  // table they came from: a table that starts over leaves none of them.
   let styled: Styles | null = null
+  let styledGeneration = -1
   let ids: Map<number, number>[] = []
 
+  /** Blanks the other half of a wide character that writing over `at` breaks, as `cells` does. */
+  function release(at: number) {
+    const start = at - (at % width)
+    const code = chars[at] ?? SPACE
+    if (code === CONTINUATION && at > start) {
+      chars[at - 1] = SPACE
+      clusters.delete(at - 1)
+    } else if (code !== CONTINUATION && at + 1 < start + width && chars[at + 1] === CONTINUATION) {
+      chars[at + 1] = SPACE
+      clusters.delete(at + 1)
+    }
+  }
+
   function blank(from: number, to: number) {
-    if (bg !== DEFAULT && to > from) {
-      painted = true
+    if (to > from) {
+      // A wide character keeps both its cells or neither: erasing one half erases the other, and
+      // the styles of the half not named go with it.
+      if (chars[from] === CONTINUATION && from % width !== 0) {
+        from--
+      }
+      if (to < size && chars[to] === CONTINUATION && to % width !== 0) {
+        to++
+      }
+      if (bg !== DEFAULT) {
+        painted = true
+      }
     }
     chars.fill(SPACE, from, to)
     foregrounds.fill(DEFAULT, from, to)
@@ -126,8 +151,16 @@ function createScreen(columns: number, rows: number) {
     const at = y * width + x
     const first = text.codePointAt(start) ?? SPACE
     const single = start + (first > 0xffff ? 2 : 1) === end
+    // Each half of a wide character it writes over goes with the other.
+    release(at)
+    if (cellWidth === 2 && x + 1 < width) {
+      release(at + 1)
+    }
     if (clusters.size) {
       clusters.delete(at)
+      if (cellWidth === 2 && x + 1 < width) {
+        clusters.delete(at + 1)
+      }
     }
     if (single) {
       chars[at] = first
@@ -516,8 +549,10 @@ function createScreen(columns: number, rows: number) {
     },
     /** Draws the screen from its row `top` into `cells` at `rect`'s top left, as far as both reach. */
     draw(cells: Cells, styles: Styles, rect: Rect, top: number = 0) {
-      if (styled !== styles) {
+      const generation = styles.generation()
+      if (styled !== styles || styledGeneration !== generation) {
         styled = styles
+        styledGeneration = generation
         ids = []
       }
       const across = Math.min(width, rect.columns)
